@@ -1,0 +1,111 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,caption,booktabs,array,tabularx}
+\usepackage[super,sort&compress]{natbib}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,urlcolor=blue,citecolor=blue,linkcolor=blue,pdftitle={A benchmark dataset for testing how accurately computers read scientific charts},pdfauthor={Mohamed Elgendi}}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}\emergencystretch=4em
+\widowpenalty=10000\clubpenalty=10000
+
+\title{A benchmark dataset for testing how accurately computers read scientific charts}
+\author{Mohamed Elgendi\\
+\small Department of Biomedical Engineering and Biotechnology,\\
+\small Khalifa University, Abu Dhabi, United Arab Emirates\\
+\small Corresponding author:
+\href{mailto:mohamed.elgendi@ku.ac.ae}{mohamed.elgendi@ku.ac.ae}}
+\date{}
+\begin{document}\maketitle
+\begin{abstract}
+How accurately can a computer read a value from a scientific chart? Testing this requires examples for which the numerical answer is known. We describe a benchmark of 530 task instances derived from nine public biomedical and activity-monitoring resources. Six questions cover differences between groups, category shares, changes across an ordered series and the association between two measurements. The benchmark implements 13 familiar chart families and additional distributional controls. For each task, researchers can calculate the answer from the underlying observations, render eligible charts and compare values recovered from their pixels with the reference answer. The release also describes 228 synthetic task instances with controlled changes in sample size, distribution or signal structure. Reference and test displays vary in size and mark placement. Prepared inputs, rendering specifications, recovered values and failure records support comparisons of chart-reading algorithms on the same numerical question. The measurements describe computational recovery; human interpretation requires separate reader data.
+\end{abstract}
+\section*{Background \& Summary}
+A researcher examining two groups might ask how far apart their typical values are or how much more variable one group is than the other. The same observations supply both answers, but a chart that preserves the group medians can omit the information needed to recover the spreads. Testing a chart-reading algorithm therefore requires specifying the question, recording the answer from the source data and identifying what information the algorithm receives with the image.
+
+Task taxonomies and recommendation systems describe questions and candidate encodings, while graphical-perception experiments measure how people judge visual quantities.\cite{amar2005,brehmer2013,mackinlay1986,draco,vizml,cleveland1984,heer2010} ChartQA and ChartBench provide benchmarks for answering questions about charts.\cite{chartqa,chartbench} The resource described here allows researchers to change the chart while holding its source observations and numerical question fixed. Its calibrated image-reading algorithms, called decoders below, provide reproducible reference implementations.
+
+A task instance pairs one input with one question. For example, one pair of group arrays supplies three task instances when the questions concern medians, interquartile ranges and percentile differences. Table~\ref{tasks} gives the counting units. The same instance can have multiple chart configurations, placements and decoder outputs. Repeated renderings and repeated measurements within a participant retain their links to the original input.
+\begin{table}[ht]\centering\small
+\caption{Numerical questions and task-instance counts. Each column of counts refers to inputs paired with the question on that row.}\label{tasks}
+\begin{tabularx}{\linewidth}{Xrr}\toprule
+Question & Empirical & Synthetic\\\midrule
+How far apart are the two group medians? &127&36\\
+How much do the groups differ in interquartile range? &127&36\\
+How far apart are the groups at five percentiles? &127&36\\
+What share of the total belongs to each category? &24&48\\
+What is the mean in each of twelve successive time bins? &72&36\\
+How strongly are the displayed pairs correlated? &53&36\\\midrule
+Total task instances &530&228\\\bottomrule
+\end{tabularx}\end{table}
+\section*{Methods}
+\subsection*{Data and task construction}
+The two-group benchmark comprises WDBC (30 features), Cleveland (5), heart failure (6), CKD (11), ILPD (9), retinopathy (16), HAR (40), BIDMC (5) and wrist exercise (5).\cite{wdbc,heart,failure,kidney,liver,retina,har,bidmc,wrist} HAR uses subject/activity medians. BIDMC aggregates source readings within 46 patients; wrist uses early/late summaries within eight participants.\cite{pimentel2017,jarchi2017} Parkinsons is excluded from the primary comparisons because parsed identifiers do not reconcile with the documented participant count. Retinopathy linkage and two CKD potassium values remain unresolved; omission sensitivities are preserved in the release.
+
+For each resource, pooled quartiles of the first canonical feature define four composition categories for each group, yielding 18 cases. Six unpaired resources contribute observed binary group shares, giving 24 compositions. These are proportions among included records, not disease prevalence. Profiles use 12 equal-duration bin means from 19 wrist and 53 BIDMC recordings. Associations use positive valid paired ECG-HR and pulse readings from each BIDMC recording, systematically subsampled to at most 64 rows. Pearson correlation targets the displayed subset and does not measure agreement.
+
+For marginal tasks, $d_p=Q_y(p)-Q_x(p)$ uses linear empirical quantiles. Targets are $d_{.5}$, $d_{.75}-d_{.25}$ and $(d_{.1},d_{.25},d_{.5},d_{.75},d_{.9})$. Absolute errors are divided by pooled within-group SD. The constant-scale fallback and its loss of unit invariance are documented in the Supplement. Composition loss is half the summed absolute share error. Profile loss is mean absolute error divided by the SD of the twelve true bin means. Association loss is half the absolute correlation error. Small profile SD can amplify small absolute errors; absolute targets and recovered values are retained for inspection.
+
+\subsection*{Rendering and recovery}
+Each marginal task compares seven familiar fixed configurations, an ECDF and five- and nineteen-quantile marker controls. Composition uses bars, pies, donuts and stacked bars; profiles use lines, areas, dots and bars; association uses scatter plots and probability heatmaps. Geometries, colors, bin counts and stroke widths are fixed. Rendering uses fourfold supersampling, Lanczos reduction and 0.5-pixel Gaussian blur. Reference panels use 256 pixels and placements $0,.25,.5,.75$; test panels use 384 pixels and placements $.125,.375,.625,.875$.
+
+The hard observer uses color-distance thresholds; the soft observer uses color-projection weights, with task-specific geometry rules. Marginal readers recover quantiles from landmarks or cumulative pixel mass. Profile readers use mark centroids or upper boundaries. Association readers recover correlation from scatter pixel mass or probability-cell mass. The separate geometry reader applies 4,096 angular samples at 76\% of the nominal radius, bar endpoints and stacked-bar scanline lengths. It receives no subpixel phase. Full contracts and failure rules are provided in the Supplement and source code.
+
+\subsection*{Default selection, dependence and uncertainty}
+One fixed default is learned per task and observer by excluding the held-out resource and minimizing resource-balanced reference loss. Recording-level losses first average within participants for profiles. For association, the held-out patient's recordings are excluded together and training patients receive equal weight. A candidate with any failed training placement is ineligible as a learned default. Case-specific selection renders every eligible candidate and uses that case's reference losses, calculated against the known source-data target. Source observations are withheld from the decoder, not from the evaluator. The method is therefore an exhaustive computational audit, not a recommender that predicts a chart without evaluating alternatives. All losses within $10^{-12}$ of the minimum are scientific ties; a fixed candidate order selects a representative for deployment.
+
+At the test display, policies are compared on paired valid cases and failures are reported separately. Default and selected losses are averaged within resource after participant aggregation where appropriate. Association weights patients equally. Descriptive percentile intervals use 5,000 paired resamples of nine resource means or 46 patient means. Only two profile resources are available, so no interval is estimated. Intervals are neither multiplicity-adjusted confirmatory tests nor estimates for a random sample of all scientific datasets.
+
+\subsection*{Synthetic input generation}
+Seed 2026092201 generates the synthetic inputs. Two-group cases cross six regimes with $n=30,150$ and three replicates. Compositions cross 2, 3, 5 or 8 categories with Dirichlet concentrations 0.3, 1 or 5 and four replicates. Profiles cross ramp, wave or step shapes with relative amplitudes 0.01, 0.1 or 0.4 and four replicates. Associations cross correlations $-0.8,0,0.8$ with 16, 64 or 256 displayed pairs and four replicates. Their targets are empirical quantities in each generated input, not theoretical population parameters.
+
+
+\section*{Data Records}
+Version 5.0.1 comprises empirical inputs derived from the nine cited resources, generated synthetic inputs, reference targets and computational readouts. The input to a two-group task is a pair of measurement arrays. For the other tasks it is a share vector, an ordered sequence of twelve means or a set of paired observations. For synthetic cases the reference value is calculated from the realized input, including sampling variation.
+
+The release documentation identifies \path{DATA_PROVENANCE.md} as the record of source attribution, terms and preparation. Marginal-task definitions are implemented in \path{validation_v3/benchmark.py}; the corresponding trial output is identified as \path{decoded_trials.csv}. The \path{task_first/} modules define composition, profile and association tasks. The separately implemented composition reader is in \path{benchmark_release/geometry_observer.py}. The \path{benchmark_release/results/} directory brings together derived summaries. The supplement specifies the numerical conventions needed to interpret these records.
+
+To interpret a readout, identify the input and task first, then the chart configuration, decoder, display condition and placement. The reference answer belongs to the input and task; the recovered answer belongs to a particular rendering and decoder. A failed readout is recorded separately. Four placement-specific losses contribute to a configuration loss, provided all four placements succeed. Comparisons involving the default chart also carry a held-out source or patient assignment. Reference and test displays must be distinguished when interpreting those comparisons.
+
+\section*{Technical Validation}
+Raw-source verification checks all 156 files against inherited SHA-256 hashes. The HAR source archive matches its recorded acquisition checksum exactly. The wrist reconstruction recovers 1,364 bins from 19 annotation/header pairs with maximum discrepancy $2.84\times10^{-14}$; all 149 prepared group arrays (127 primary and 22 excluded Parkinsons comparisons) reproduce exactly.
+
+The empirical rerun reproduces 30,480 marginal candidate--task--environment aggregates and 2,728 new-task candidate--environment aggregates against the supplied earlier release within absolute tolerance $10^{-12}$, retaining missing values. Every one of the 23,808 new primary synthetic losses is independently recomputed from decoded outputs and source-array targets; maximum discrepancy is $2.22\times10^{-16}$. All 168 strong-default folds exclude their held-out resource or patient, and the 1,060 empirical case--observer policy pairs use test-display values. Checks cover blank-image rejection, target definitions, unit scaling, metadata restrictions and transfer bookkeeping.
+
+Of the 23,808 primary synthetic task-loss records, 360 contain non-finite values following a decoding failure. These records remain available to audit failure handling. Multiple tasks can use the same image, so the count refers to task losses. For the separate composition reader, all four eligible chart families passed known-proportion fixtures and rejected blank inputs. These checks assess reconstruction, numerical consistency and failure handling in the documented software environment.
+
+\section*{Usage Notes}
+As a first example, select mean cell-nucleus area from the Wisconsin Diagnostic Breast Cancer resource. The two arrays represent 357 benign and 212 malignant records. For each group, compute the 10th, 25th, 50th, 75th and 90th percentiles using linear interpolation. Subtract the benign value from the malignant value at each percentile. These five differences, in the original area units, remain fixed for every chart rendered from this input. A new reader can return its own five estimates and compare them directly with this vector. Figure~\ref{worked} illustrates the calculation for the secondary familiar-chart example.
+\begin{figure}[ht]\centering
+\includegraphics[width=.95\linewidth]{worked_example.pdf}
+\caption{Worked example for mean cell-nucleus area. Panel b gives the target differences and panel c gives the dot-plot recovery errors at the five percentiles. Panel d shows the conversion from error to the dimensionless score displayed in panel a. The figure uses the secondary 21-setting example; the primary marginal benchmark uses ten fixed configurations.}\label{worked}
+\end{figure}
+
+From the root of the versioned benchmark package, \texttt{python reproduce\_benchmark.py --verify} checks the supplied reference outputs and \texttt{python reproduce\_benchmark.py --full} regenerates the primary benchmark. Supply a new decoder with the image and the same public calibration as the supplied readers. Keep the reference answer separate until the evaluation step. When comparing across resources, preserve patient and source grouping. Inspect absolute errors alongside normalized losses for profiles with little variation. Retinopathy linkage remains unresolved and the chronic kidney disease potassium values 39 and 47 are retained as supplied. These conditions can affect analyses that depend on participant independence or scale.
+
+\section*{Funding}
+M.E. acknowledges support from Khalifa University of Science and Technology under Grant No.~FSU-2025-001.
+
+\section*{Data availability}
+The original data are available from the cited UCI and PhysioNet
+resources. The reproducibility package (version 5.0.1)
+contains the source copies used in this study, prepared arrays,
+task transformations, synthetic inputs and case-level results.
+Source-specific terms, attribution and provenance are documented
+in \texttt{DATA\_PROVENANCE.md}. Synthetic observations are
+explicitly labeled. \textbf{Benchmark repository accession: [insert version-specific dataset DOI or accession and cite the deposited record].} No new participant or human-reader data
+were collected.
+
+\section*{Code availability}
+The code and reproducibility materials are provided in the
+accompanying version 5.0.1 package. The project repository is
+\url{https://github.com/Elgendi/two-sample-chart-selection}.
+
+
+\section*{Author contributions}
+M.E. conceived the study, developed the methodological approach, interpreted the analyses and wrote the manuscript. 
+\section*{Competing interests}
+M.E. serves on the editorial boards of Communications Medicine and npj Biosensing. The author declares no other competing interests.
+
+
+\begingroup\small\setlength{\bibsep}{2pt}\bibliographystyle{viznumbered}\bibliography{references}\endgroup
+\end{document}

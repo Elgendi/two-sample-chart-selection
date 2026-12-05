@@ -1,0 +1,2 @@
+# Preserve exact release bytes, including source line endings, across platforms.
+* -text
